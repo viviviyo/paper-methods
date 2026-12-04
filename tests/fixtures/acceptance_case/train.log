@@ -1,0 +1,4 @@
+[info] dataset=SST-2 split=train/valid/test
+[info] step=100 loss=0.31
+[info] acc=0.912
+[info] device=cuda:0

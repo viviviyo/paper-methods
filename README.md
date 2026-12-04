@@ -24,11 +24,11 @@ python scripts/run_case.py                  # /input → /app/output
 | 无依据数值 | 正文出现、材料里找不到的数字 → `unbacked_numbers` | 写得准 |
 | 复现缺口 | 数据集/划分/种子/硬件/软件版本/重复次数/指标/基线 八项点名 | 写得全、做得着 |
 
-实测案例（配置写了 `learning_rate: 0.00002`，日志写 `acc=0.912`，草稿写"学习率 5e-5…准确率 93.5%"）：
+实测案例（配置写了 `learning_rate: 2e-5`，日志写 `acc=0.912`，草稿写"学习率 5e-5…准确率 93.5%"）：
 
 ```
 unbacked_numbers: ["5e-5", "93.5%"]     ← 两个都与材料不一致
-params_not_mentioned: ["learning_rate=0.00002（config.yaml:2）", "seed=42（config.yaml:5）", …]
+params_not_mentioned: ["learning_rate=2e-5（config.yaml:2）", "seed=42（config.yaml:5）", …]
 gaps: ["硬件环境", "软件版本", "重复次数", "基线对照"]
 ```
 
@@ -44,6 +44,7 @@ gaps: ["硬件环境", "软件版本", "重复次数", "基线对照"]
 - 支持中文键（`学习率: 0.00002`）
 
 抽不到就报抽不到（`params_table` 为空 + `status: partial`），不硬凑。
+脚本递归扫描输入目录中的材料，但会排除平台控制文件 `case.json` 与 `task.md`。
 
 ## 八项复现检查会误报
 
@@ -57,6 +58,8 @@ gaps: ["硬件环境", "软件版本", "重复次数", "基线对照"]
 
 `result.json`：`case_id` / `status` / `params_table` / `params_markdown` / `repro_checklist` /
 `gaps` / `draft_check` / `sources` / `uncertainty`，并回抄 `output_contract` 的每个键。
+`draft_check` 包含 `has_draft`、`numbers_in_draft`、`unbacked_numbers` 与
+`params_not_mentioned`。
 
 ## 写作三条硬规则
 
@@ -67,12 +70,12 @@ gaps: ["硬件环境", "软件版本", "重复次数", "基线对照"]
 ## 自测
 
 ```bash
-python tests/test_methods.py     # 15 项，全绿
+python tests/test_methods.py     # 22 项，全绿
 ```
 
-覆盖：参数抽取、来源绑定、日志完整值、科学计数法、标识符尾号去噪、
-无参数时返回空、正常草稿零误报、编造数值能被抓、缺口判定、
-草稿不能填材料缺口、空输入诚实失败、契约回抄不改名。
+覆盖：参数抽取、精确来源行号、日志完整值、科学计数法、标识符尾号去噪、
+控制文件排除、正常草稿零误报、错参数与编造数值能被抓、缺口判定、
+纯散文诚实返回 partial、草稿不能填材料缺口、空输入诚实失败、契约回抄不改名。
 
 ## 目录
 

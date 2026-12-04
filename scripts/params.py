@@ -26,6 +26,7 @@ SKIP_KEYS = {
 }
 
 TEXT_SUFFIX = {".md", ".txt", ".yaml", ".yml", ".json", ".log", ".cfg", ".conf", ".ini", ".csv"}
+CONTROL_FILES = {"case.json", "input.json", "task.json", "task.md"}
 
 
 def _read(p: Path) -> str:
@@ -80,9 +81,9 @@ ESSENTIALS = {
     "数据划分": ("split", "划分", "train/valid", "训练集", "验证集", "测试集"),
     "随机种子": ("seed", "随机种子"),
     "硬件环境": ("a100", "v100", "h100", "rtx", "nvidia", "3090", "4090", "显卡", "显存"),
-    "软件版本": ("torch", "pytorch", "tensorflow", "version", "版本", "python"),
-    "重复次数": ("repeat", "runs", "run_count", "重复", "trials"),
-    "评价指标": ("accuracy", "acc", "f1", "bleu", "rouge", "precision", "recall", "指标", "metric"),
+    "软件版本": ("torch", "pytorch", "tensorflow", "python", "软件版本", "框架版本"),
+    "重复次数": ("repeat", "runs", "run_count", "重复实验", "重复运行", "独立运行", "trials"),
+    "评价指标": ("accuracy", "acc", "f1", "bleu", "rouge", "precision", "recall", "评价指标", "评测指标", "metric"),
     "基线对照": ("baseline", "基线", "对照", "compared"),
 }
 
@@ -101,7 +102,11 @@ def load_bundle(target: Path) -> tuple[list[Path], list[Path]]:
     """把输入目录分成「材料」与「草稿」两类，按文件名猜，猜不出就都算材料。"""
     materials, drafts = [], []
     for p in sorted(target.rglob("*")):
-        if not p.is_file() or p.suffix.lower() not in TEXT_SUFFIX:
+        if (
+            not p.is_file()
+            or p.suffix.lower() not in TEXT_SUFFIX
+            or p.name.casefold() in CONTROL_FILES
+        ):
             continue
         name = p.stem.lower()
         if any(k in name for k in ("draft", "manuscript", "section", "method", "草稿", "正文")):

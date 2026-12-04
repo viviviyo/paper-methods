@@ -1,0 +1,6 @@
+model: BERT-base
+learning_rate: 2e-5
+batch_size: 32
+epochs: 10
+seed: 42
+optimizer: AdamW

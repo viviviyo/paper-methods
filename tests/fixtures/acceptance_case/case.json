@@ -1,0 +1,14 @@
+{
+  "case_id": "paper-methods-acceptance",
+  "output_contract": [
+    "case_id",
+    "status",
+    "params_table",
+    "params_markdown",
+    "repro_checklist",
+    "gaps",
+    "draft_check",
+    "sources",
+    "uncertainty"
+  ]
+}

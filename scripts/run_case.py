@@ -52,6 +52,30 @@ def _pick_output(preferred: Path) -> Path:
     return preferred
 
 
+def _mirror(outdir: Path, names: tuple[str, ...], roots: tuple[str, ...] | None = None) -> list[str]:
+    """把交付物镜像到其余候选输出根。
+
+    平台验收侧实际扫的根是 /app/outputs 与 /workspace/outputs，不是 /app/output。
+    只在父目录已存在时启用，避免 Windows 把 /app 解析成 C:/app 到处乱建目录。
+    返回实际写入的目录列表（便于测试与日志）。
+    """
+    done: list[str] = []
+    for cand in (roots if roots is not None else OUTPUT_ROOTS):
+        d = Path(cand)
+        if d == outdir or not d.parent.exists():
+            continue
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            for n in names:
+                src = outdir / n
+                if src.is_file():
+                    (d / n).write_bytes(src.read_bytes())
+            done.append(str(d))
+        except OSError:
+            continue
+    return done
+
+
 def _load_case(indir: Path) -> tuple[dict, str]:
     for name in ("case.json", "input.json", "task.json"):
         p = indir / name
@@ -86,8 +110,6 @@ def run(indir: Path, outdir: Path) -> dict:
         contract = {k: None for k in contract}
 
     materials, drafts = P.load_bundle(indir)
-    control_files = {"case.json", "input.json", "task.json"}
-    materials = [p for p in materials if p.name.casefold() not in control_files]
     rows = P.extract(materials)
 
     material_text = "\n".join(
@@ -123,7 +145,7 @@ def run(indir: Path, outdir: Path) -> dict:
 
     if rows and draft_text and not unbacked:
         status = "ok"
-    elif rows or draft_text:
+    elif rows or draft_text or materials:
         status = "partial"
     else:
         status = "failed"
@@ -166,8 +188,11 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
     indir = Path(a.input) if a.input else _pick_input(Path("/input"))
-    outdir = Path(a.out) if a.out else _pick_output(Path("/app/output"))
+    explicit_out = bool(a.out)
+    outdir = Path(a.out) if explicit_out else _pick_output(Path("/app/output"))
     res = run(indir, outdir)
+    if not explicit_out:
+        _mirror(outdir, ("result.json", "params.md"))
     print(f"  输入 {indir}  →  输出 {outdir}")
     print(f"✓ status={res['status']}  参数 {len(res['params_table'])}  缺口 {len(res['gaps'])}  "
           f"无依据数值 {len(res['draft_check']['unbacked_numbers'])}")

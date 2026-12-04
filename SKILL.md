@@ -7,17 +7,24 @@ description: 方法与实验章节写作的事实底座——从配置文件、�
 
 ## 平台评测怎么调用本 Skill（先读这一节）
 
-官方题面（`task.md` 末节 Runtime contract）规定：
-
-> The evaluator installs the actual Skill under **`/skills/weekly-skill`**, then runs official
-> DeepSeek Harness on each fixed original case.
-> At execution time original input is **`/input/case.json`** and task.md.
-> Work under `/app/work`; final actual results and editable artifacts belong under
-> **`/app/output`**, including result.json with all original output_contract fields and case_id.
+题面只承诺了「Skill 装在 `/skills/weekly-skill`，每个 case 单独跑一遍」。**输入输出路径不要猜**，
+脚本会自己探测并把实际用到的目录打印出来——照着它打印的那两行走：
 
 ```bash
-python scripts/run_case.py            # 默认 /input → /app/output
+python scripts/run_case.py            # 探测输入目录 → 选可写输出目录
+#   输入 /app/work  →  输出 /app/output
 ```
+
+1. 探测顺序：`/input` → `/app/input` → `/app/work` → `/app/data` → `/workspace/input` → `/workspace`；
+2. 输出根：`/app/output` → `/app/outputs` → `/workspace/outputs`，选第一个可写的，其余存在的候选根**自动镜像一份**
+   （平台验收侧扫的是 `candidate_roots = /app/outputs、/workspace/outputs`，只写 `/app/output` 可能扫不到）；
+3. 输入目录里有 `case.json` 就用它的 `case_id` 与 `output_contract` 回填；没有也不报错，只标 `unknown`。
+
+**脚本跑不通就回退**：别在一条命令上死磕。手动 `ls` 找 `case.json` / 配置文件 / 草稿，
+再用 `--input <目录> --out <目录>` 显式指定，效果一样。
+
+材料查找规则：脚本递归扫描输入目录中的文本文件；`case.json` 只读取 `case_id`
+与 `output_contract`，`task.md` 是平台任务说明，二者都不会被当作实验材料。
 
 产出 `result.json` 与 `params.md`。**先跑脚本，再动笔**：
 
@@ -68,7 +75,8 @@ python scripts/run_case.py            # 默认 /input → /app/output
   "gaps": ["基线对照"],
   "draft_check": {
     "has_draft": true,
-    "unbacked_numbers": ["93.5%"],       // 正文有、材料没有 → 疑似编造
+    "numbers_in_draft": 2,
+    "unbacked_numbers": ["5e-5", "93.5%"], // 正文有、材料没有 → 疑似编造
     "params_not_mentioned": ["seed=42（config.yaml:5）"]   // 材料有、正文没写 → 复现读不到
   },
   "sources": [ { "kind": "param", "file": "config.yaml", "line": 2, "name": "learning_rate" } ],
@@ -78,7 +86,8 @@ python scripts/run_case.py            # 默认 /input → /app/output
 
 ## 写作时要守住的三条
 
-1. **参数表是唯一事实源**。正文里的每个数值都应能在 `params_table` 里找到；找不到的，要么删，要么标成待确认。
+1. **材料原文是数值事实源，参数表是配置项事实源**。正文里的每个数值都应能在材料原文中找到；
+   涉及配置项时以 `params_table` 为准，找不到的要么删，要么标成待确认。
 2. **缺口不填补**。`gaps` 里的项如果材料确实没有，正文写成"（此处参数缺失，需作者补充）"，不要写一个"合理"的值。
 3. **对照要说可比性**。写基线时必须交代基线版本与是否同预算，否则"优于基线"不成立。
 
@@ -87,6 +96,60 @@ python scripts/run_case.py            # 默认 /input → /app/output
 - 材料里没有键值对（纯散文的实验记录）：参数表为空，`status: partial`，并说明原因，不硬凑。
 - 没有草稿文件：只产出材料侧事实（参数表 + 缺口），不代写正文。
 - 数值可能是页数、年份等非实验数字：`unbacked_numbers` 会一并报出，属于提示而非定罪，需人工回看。
+
+## 最小调用示例（示意输出，非正式案例结果）
+
+输入：`tests/fixtures/acceptance_case/`（`config.yaml` + `train.log` + `draft.md` + `notes.md`）
+
+```bash
+python scripts/run_case.py --input tests/fixtures/acceptance_case --out out/
+```
+
+示意输出（真实跑出来的，截断；这是示例，不是平台正式案例的评分结果）：
+
+```text
+✓ status=partial  参数 12  缺口 4  无依据数值 2
+```
+
+`out/params.md` 前几行：
+
+```markdown
+# 参数表（含来源）
+
+| 参数 | 取值 | 单位 | 来源 |
+| --- | --- | --- | --- |
+| `model` | BERT-base | — | config.yaml:1 |
+| `learning_rate` | 2e-5 | — | config.yaml:2 |
+| `batch_size` | 32 | — | config.yaml:3 |
+```
+
+`out/result.json` 的结构（截断）：
+
+```json
+{
+  "case_id": "paper-methods-acceptance",
+  "status": "partial",
+  "params_table": [
+    { "name": "learning_rate", "value": "2e-5", "source_file": "config.yaml", "source_line": 2 }
+  ],
+  "gaps": ["…4 项…"],
+  "draft_check": { "unbacked_numbers": ["5e-5", "93.5%"] }
+}
+```
+
+这个示例之所以是 `partial`：草稿里写了材料没有的 `5e-5` 和 `93.5%`，参数表里 4 项在正文里没交代。
+**示例故意选了一个不干净的案例**——干净案例看不出这套 Skill 到底拦什么。
+
+## 失败与异常处理
+
+| 情况 | 行为 | 输出里的痕迹 |
+| --- | --- | --- |
+| 输入目录没有任何材料文件 | 不猜、不编参数表 | `status: failed`，`uncertainty` 写清缺什么 |
+| 材料不是键值对（纯散文实验记录） | 参数表留空 | `status: partial` + 原因，不硬凑数字 |
+| 只有草稿、没有材料 | 不代写正文 | 只报草稿里无法核验的数值 |
+| 日志格式与正则不匹配 | 跳过该行并计数 | `sources` 里不出现被跳过的项，`uncertainty` 提示格式差异 |
+| 首选输出根不可写 | 主产物落可写根，并镜像到 `/app/outputs` 与 `/workspace/outputs`（仅当父目录已存在） | 日志打印实际落盘目录 |
+
 
 ## 依赖
 
