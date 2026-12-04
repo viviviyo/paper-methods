@@ -16,7 +16,7 @@ KV = re.compile(
     r"(?P<key>[A-Za-z][A-Za-z0-9_.\- ]{1,40}?|[一-龥]{2,12})"
     r"\s*(?P<sep>[:=])\s*"
     r"(?P<val>-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\s*(?:%|ms|s|h|GB|MB|KB|M|K|epochs?|steps?|layers?|heads?)?"
-    r"|true|false|True|False|\"[^\"]{0,60}\"|'[^']{0,60}'|[A-Za-z0-9_.\-/]{1,60})"
+    r"|true|false|True|False|\"[^\"]{0,60}\"|'[^']{0,60}'|[A-Za-z0-9_.\-/:]{1,60})"
 )
 CLI = re.compile(r"--(?P<key>[A-Za-z][A-Za-z0-9_\-]{1,30})[\s=]+(?P<val>-?\d+(?:\.\d+)?|\S{1,40})")
 
@@ -79,16 +79,16 @@ ESSENTIALS = {
     "数据集与版本": ("dataset", "数据集", "corpus", "语料", "版本"),
     "数据划分": ("split", "划分", "train/valid", "训练集", "验证集", "测试集"),
     "随机种子": ("seed", "随机种子"),
-    "硬件环境": ("gpu", "cpu", "cuda", "a100", "v100", "显卡", "显存", "device"),
+    "硬件环境": ("a100", "v100", "h100", "rtx", "nvidia", "3090", "4090", "显卡", "显存"),
     "软件版本": ("torch", "pytorch", "tensorflow", "version", "版本", "python"),
-    "重复次数": ("repeat", "runs", "重复", "trials", "三次", "epoch"),
+    "重复次数": ("repeat", "runs", "run_count", "重复", "trials"),
     "评价指标": ("accuracy", "acc", "f1", "bleu", "rouge", "precision", "recall", "指标", "metric"),
     "基线对照": ("baseline", "基线", "对照", "compared"),
 }
 
 
 def checklist(text: str) -> list[dict]:
-    """材料/草稿里出现了哪些必需品。命中靠关键词，命不中不算命中。"""
+    """材料里出现了哪些必需品。命中靠关键词，命不中不算命中。"""
     low = text.lower()
     out = []
     for label, keys in ESSENTIALS.items():

@@ -17,6 +17,7 @@ sys.path.insert(0, str(_ROOT / "scripts"))
 
 import params as P  # noqa: E402
 import run_case  # noqa: E402
+import verify  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="paper_methods_test_"))
 
@@ -57,8 +58,15 @@ class T1Extract(unittest.TestCase):
     def test_log_kv_extracted(self) -> None:
         d = self._mats()
         rows = P.extract(sorted(d.iterdir()))
-        names = {r["name"].lower() for r in rows}
-        self.assertIn("device", names)
+        device = next(r for r in rows if r["name"].lower() == "device")
+        self.assertEqual(device["value"], "cuda:0")
+        self.assertEqual(device["source_line"], 1)
+
+    def test_scientific_notation_and_identifier_suffix(self) -> None:
+        found = set(verify.nums("学习率 5e-5，数据集 SST-2，准确率 93.5%"))
+        self.assertIn("5e-5", found)
+        self.assertIn("93.5%", found)
+        self.assertNotIn("2", found)
 
     def test_no_params_returns_empty(self) -> None:
         d = Path(tempfile.mkdtemp(dir=_TMP))
@@ -86,13 +94,44 @@ class T2Run(unittest.TestCase):
     def test_fabricated_number_caught(self) -> None:
         case = self._case(BAD_DRAFT)
         res = run_case.run(case, case / "out")
-        self.assertIn("93.5%", res["draft_check"]["unbacked_numbers"])
+        self.assertEqual(
+            res["draft_check"]["unbacked_numbers"],
+            ["5e-5", "93.5%"],
+        )
 
     def test_gaps_reported(self) -> None:
         case = self._case(GOOD_DRAFT)
         res = run_case.run(case, case / "out")
         self.assertIsInstance(res["gaps"], list)
-        self.assertIn("基线对照", res["gaps"])
+        for item in ("硬件环境", "软件版本", "重复次数", "基线对照"):
+            self.assertIn(item, res["gaps"])
+
+    def test_draft_claims_do_not_fill_material_gaps(self) -> None:
+        draft = GOOD_DRAFT + " 在 NVIDIA A100 上重复三次，使用 PyTorch 2.1，并设置 baseline。"
+        case = self._case(draft)
+        res = run_case.run(case, case / "out")
+        for item in ("硬件环境", "软件版本", "重复次数", "基线对照"):
+            self.assertIn(item, res["gaps"])
+
+    def test_case_metadata_is_not_material(self) -> None:
+        case = self._case("未报告比例 99%。")
+        (case / "case.json").write_text(
+            json.dumps({"case_id": "99", "output_contract": {}}),
+            encoding="utf-8",
+        )
+        res = run_case.run(case, case / "out")
+        self.assertIn("99%", res["draft_check"]["unbacked_numbers"])
+
+    def test_mentioned_values_ignore_case_and_connectors(self) -> None:
+        case = self._case(GOOD_DRAFT + " 使用 AdamW。")
+        (case / "config.yaml").write_text(
+            CONFIG + "optimizer: adamw\n",
+            encoding="utf-8",
+        )
+        res = run_case.run(case, case / "out")
+        mentioned = res["draft_check"]["params_not_mentioned"]
+        self.assertFalse(any(item.startswith("model=") for item in mentioned))
+        self.assertFalse(any(item.startswith("optimizer=") for item in mentioned))
 
     def test_params_md_written(self) -> None:
         case = self._case(GOOD_DRAFT)

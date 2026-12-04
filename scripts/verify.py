@@ -30,7 +30,13 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-NUM = re.compile(r"\d+(?:[.,]\d+)*\s*(?:%|％|percent)?")
+NUM = re.compile(
+    r"(?<![A-Za-z0-9_])(?<![A-Za-z]-)"
+    r"[+-]?\d+(?:[.,]\d+)*(?:[eE][+-]?\d+)?"
+    r"(?:\s*(?:%|％|percent))?"
+    r"(?![A-Za-z0-9_])",
+    re.I,
+)
 CITE = re.compile(r"\[\d+(?:\s*[,\-–]\s*\d+)*\]|\([A-Z][A-Za-z\-]+(?:\s+et\s+al\.?)?,\s*\d{4}\)")
 ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{2,}s?\b")   # 允许复数：PDF / PDFs
 CAMEL = re.compile(r"\b(?:[A-Z][a-z]+[A-Z][A-Za-z]*|LaTeX|Transformer|BERT|ResNet)\b")
@@ -47,7 +53,8 @@ def n_units(text: str) -> int:
 
 
 def norm_num(tok: str) -> str:
-    return re.sub(r"[,\s％]", "", tok).replace("percent", "%").replace("PERCENT", "%")
+    tok = re.sub(r"[,\s，％]", "", tok).casefold()
+    return tok[:-7] + "%" if tok.endswith("percent") else tok
 
 
 def nums(text: str) -> Counter:

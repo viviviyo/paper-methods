@@ -27,9 +27,9 @@ python scripts/run_case.py                  # /input → /app/output
 实测案例（配置写了 `learning_rate: 0.00002`，日志写 `acc=0.912`，草稿写"学习率 5e-5…准确率 93.5%"）：
 
 ```
-unbacked_numbers: ["5", "93.5%"]        ← 两个都是编的
-params_not_mentioned: ["seed=42（config.yaml:5）", "optimizer=adamw（config.yaml:6）", …]
-gaps: ["软件版本", "基线对照"]
+unbacked_numbers: ["5e-5", "93.5%"]     ← 两个都与材料不一致
+params_not_mentioned: ["learning_rate=0.00002（config.yaml:2）", "seed=42（config.yaml:5）", …]
+gaps: ["硬件环境", "软件版本", "重复次数", "基线对照"]
 ```
 
 这三行就是给作者的回执：哪里编了、哪里漏了、哪里根本没有。
@@ -50,6 +50,9 @@ gaps: ["软件版本", "基线对照"]
 关键词命中制：材料用词与表里不同（比如把"设备"写成"卡"）就会漏。`evidence` 字段给出命中的词，
 **应回看原文再决定，不要把结论直接抄进正文**。
 
+硬件项需要具体型号或明确的硬件名称，`device=cuda:0` 只说明设备序号；
+`epoch` 是训练轮次，不能替代独立重复运行次数。
+
 ## 输出
 
 `result.json`：`case_id` / `status` / `params_table` / `params_markdown` / `repro_checklist` /
@@ -64,11 +67,12 @@ gaps: ["软件版本", "基线对照"]
 ## 自测
 
 ```bash
-python tests/test_methods.py     # 11 项，全绿
+python tests/test_methods.py     # 15 项，全绿
 ```
 
-覆盖：参数抽取、来源绑定、日志键值、无参数时返回空、正常草稿零误报、
-编造数值能被抓、缺口判定、空输入诚实失败、契约回抄不改名。
+覆盖：参数抽取、来源绑定、日志完整值、科学计数法、标识符尾号去噪、
+无参数时返回空、正常草稿零误报、编造数值能被抓、缺口判定、
+草稿不能填材料缺口、空输入诚实失败、契约回抄不改名。
 
 ## 目录
 

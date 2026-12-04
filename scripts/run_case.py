@@ -68,6 +68,17 @@ def _draft_numbers(draft_text: str) -> list[str]:
     return sorted(verify.nums(draft_text))
 
 
+def _loose_text(text: str) -> str:
+    """忽略大小写与连接符，比较 bert-base / BERT-base、sst2 / SST-2。"""
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", text.casefold())
+
+
+def _value_mentioned(value: str, draft_text: str, draft_nums: set[str]) -> bool:
+    if verify.NUM.fullmatch(value):
+        return verify.norm_num(value) in draft_nums
+    return bool(_loose_text(value)) and _loose_text(value) in _loose_text(draft_text)
+
+
 def run(indir: Path, outdir: Path) -> dict:
     case, case_id = _load_case(indir)
     contract = case.get("output_contract") or {}
@@ -75,6 +86,8 @@ def run(indir: Path, outdir: Path) -> dict:
         contract = {k: None for k in contract}
 
     materials, drafts = P.load_bundle(indir)
+    control_files = {"case.json", "input.json", "task.json"}
+    materials = [p for p in materials if p.name.casefold() not in control_files]
     rows = P.extract(materials)
 
     material_text = "\n".join(
@@ -94,10 +107,10 @@ def run(indir: Path, outdir: Path) -> dict:
         unbacked = sorted(draft_nums - material_nums)
         # 参数表里有、正文没写 → 复现时读不到
         for r in rows:
-            if r["value"] not in draft_text:
+            if not _value_mentioned(r["value"], draft_text, draft_nums):
                 missing_from_draft.append(f"{r['name']}={r['value']}（{r['source_file']}:{r['source_line']}）")
 
-    check = P.checklist(material_text + "\n" + draft_text)
+    check = P.checklist(material_text)
     gaps = [c["item"] for c in check if not c["found"]]
 
     uncertainty: list[str] = []
